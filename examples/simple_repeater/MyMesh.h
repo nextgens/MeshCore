@@ -271,6 +271,7 @@ public:
     if (enable == bridge.isRunning()) return;
     if (enable)
     {
+      _cli.stopWifiTime();
       bridge.begin();
     }
     else 
