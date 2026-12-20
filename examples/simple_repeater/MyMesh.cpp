@@ -916,39 +916,80 @@ void MyMesh::onPeerDataRecv(mesh::Packet *packet, uint8_t type, int sender_idx, 
       uint8_t temp[169];
       char *command = (char *)&data[5];
       char *reply = (char *)&temp[5];
+#if defined(ESP32_PLATFORM)
+      bool scan_was_remote = wifiScanRemote();
+#endif
+      reply[0] = 0;
       if (is_retry) {
         *reply = 0;
       } else {
         // PowerSaving variant
         handleCommand(sender_timestamp, client, command, reply);
       }
+#if defined(ESP32_PLATFORM)
+      if (!is_retry && !scan_was_remote && wifiScanRemote() && !pending_wifi_scan_reply) {
+        pending_wifi_scan_reply = true;
+        memcpy(pending_wifi_scan_pubkey, client->id.pub_key, PUB_KEY_SIZE);
+        pending_wifi_scan_timestamp = sender_timestamp;
+        pending_wifi_scan_hash_size = packet->getPathHashSize();
+        pending_wifi_scan_region_id = recv_pkt_region ? recv_pkt_region->id : 0;
+        pending_wifi_scan_region_present = recv_pkt_region != NULL;
+        if (reply[0] && reply[2] == '|') memcpy(pending_wifi_scan_prefix, reply, 3);
+        else pending_wifi_scan_prefix[0] = 0;
+        reply[0] = 0;
+      }
+#endif
       int text_len = strlen(reply);
       if (text_len > 0) {
-        uint32_t timestamp = getRTCClock()->getCurrentTimeUnique();
-        if (timestamp == sender_timestamp) {
-          // WORKAROUND: the two timestamps need to be different, in the CLI view
-          timestamp++;
-        }
-        memcpy(temp, &timestamp, 4);        // mostly an extra blob to help make packet_hash unique
-        temp[4] = (TXT_TYPE_CLI_DATA << 2); // NOTE: legacy was: TXT_TYPE_PLAIN
-        _reply_echo.note(temp, 5 + text_len);
-
-        auto reply = createDatagram(PAYLOAD_TYPE_TXT_MSG, client->id, secret, temp, 5 + text_len);
-        if (reply) {
-          // PowerSaving variant
-          if (mesh::Packet::isValidPathLen(client->out_path_len)) {
-            sendDirect(reply, client->out_path, client->out_path_len, CLI_REPLY_DELAY_MILLIS);
-          } else {
-            // PowerSaving variant
-            sendFloodReply(reply, CLI_REPLY_DELAY_MILLIS, packet->getPathHashSize());
-          }
-        }
+        sendCliReply(client, sender_timestamp, packet->getPathHashSize(),
+                     secret, temp, text_len);
       }
     } else {
       MESH_DEBUG_PRINTLN("onPeerDataRecv: possible replay attack detected");
     }
   }
 }
+
+void MyMesh::sendCliReply(ClientInfo* client, uint32_t sender_timestamp, uint8_t path_hash_size,
+                          const uint8_t* secret, uint8_t* temp, size_t text_len) {
+  uint32_t timestamp = getRTCClock()->getCurrentTimeUnique();
+  if (timestamp == sender_timestamp) timestamp++;
+  memcpy(temp, &timestamp, 4);
+  temp[4] = (TXT_TYPE_CLI_DATA << 2);
+  _reply_echo.note(temp, 5 + text_len);
+
+  auto packet = createDatagram(PAYLOAD_TYPE_TXT_MSG, client->id, secret, temp, 5 + text_len);
+  if (!packet) return;
+  if (!mesh::Packet::isValidPathLen(client->out_path_len)) {
+    sendFloodReply(packet, CLI_REPLY_DELAY_MILLIS, path_hash_size);
+  } else {
+    sendDirect(packet, client->out_path, client->out_path_len, CLI_REPLY_DELAY_MILLIS);
+  }
+}
+
+#if defined(ESP32_PLATFORM)
+void MyMesh::pollWifiScanReply() {
+  if (!pending_wifi_scan_reply || wifiScanRemote() || _mgr->getOutboundTotal() > 0) return;
+  ClientInfo* client = acl.getClient(pending_wifi_scan_pubkey, PUB_KEY_SIZE);
+  if (!client || !client->isAdmin()) {
+    pending_wifi_scan_reply = false;
+    wifiScanDiscard();
+    return;
+  }
+
+  size_t prefix_len = pending_wifi_scan_prefix[0] ? 3 : 0;
+  uint8_t temp[169] = {0};
+  char* page = (char*)&temp[5];
+  if (prefix_len) memcpy(page, pending_wifi_scan_prefix, prefix_len);
+  pending_wifi_scan_reply = wifiScanNext(page + prefix_len);
+  size_t page_len = strlen(page);
+  RegionEntry* saved_region = recv_pkt_region;
+  recv_pkt_region = pending_wifi_scan_region_present ? region_map.findById(pending_wifi_scan_region_id) : NULL;
+  sendCliReply(client, pending_wifi_scan_timestamp, pending_wifi_scan_hash_size,
+               client->shared_secret, temp, page_len);
+  recv_pkt_region = saved_region;
+}
+#endif
 
 bool MyMesh::onPeerPathRecv(mesh::Packet *packet, int sender_idx, const uint8_t *secret, uint8_t *path,
                             uint8_t path_len, uint8_t extra_type, uint8_t *extra, uint8_t extra_len) {
@@ -1090,6 +1131,10 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
   _logging = false;
   region_load_active = false;
   recv_pkt_region = NULL;
+#if defined(ESP32_PLATFORM)
+  pending_wifi_scan_reply = false;
+  pending_wifi_scan_prefix[0] = 0;
+#endif
 
 #if MAX_NEIGHBOURS
   memset(neighbours, 0, sizeof(neighbours));
@@ -1571,6 +1616,13 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, ClientInfo* sender, char *
     command += 3;
   }
 
+#if defined(ESP32_PLATFORM)
+  if (pending_wifi_scan_reply && strcmp(command, "get wifi.scan") == 0) {
+    strcpy(reply, "busy");
+    return;
+  }
+#endif
+
   // handle ACL related commands
   if (memcmp(command, "setperm ", 8) == 0) {   // format:  setperm {pubkey-hex} {permissions-int8}
     char* hex = &command[8];
@@ -1795,6 +1847,9 @@ void MyMesh::loop() {
 
   mesh::Mesh::loop();
   _cli.loop();
+#if defined(ESP32_PLATFORM)
+  pollWifiScanReply();
+#endif
 
   if (next_flood_advert && millisHasNowPassed(next_flood_advert)) {
     mesh::Packet *pkt = createSelfAdvert();
@@ -1890,6 +1945,9 @@ void MyMesh::loop() {
 // To check if there is pending work
 bool MyMesh::hasPendingWork() const {
   if (_cli.hasWifiTimeWork()) return true;
+#if defined(ESP32_PLATFORM)
+  if (pending_wifi_scan_reply) return true;
+#endif
 #if defined(WITH_BRIDGE)
   if (bridge.isRunning()) return true;  // bridge needs WiFi radio, can't sleep
 #endif
