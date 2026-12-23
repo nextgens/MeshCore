@@ -4,6 +4,7 @@
 #if COMPANION_EVENT_IDLE_MS
 #include <helpers/esp32/CompanionWake.h>
 #endif
+#include "PaCalibration.h"
 
 #define STATE_IDLE       0
 #define STATE_RX         1
@@ -64,10 +65,19 @@ void RadioLibWrapper::setTxPower(int8_t dbm) {
   // PowerSaving variant
   prepareForRadioConfig();
 
-#if defined(USE_LR2021)
-  idle();
+#ifdef LORA_PA_PROFILE
+  // The selected profile can change independently of the power request.
+  _requestedDbm = dbm;
+#else
+  #if defined(USE_LR2021)
+    idle();
+  #endif
+  int8_t drive = radioDriveDbm(dbm);
+  #ifdef LORA_PA_GAIN_DB
+    _radio->checkOutputPower(drive, &drive);
+  #endif
+  _radio->setOutputPower(drive);
 #endif
-  _radio->setOutputPower(dbm);
 }
 
 void RadioLibWrapper::idle() {
@@ -213,6 +223,20 @@ bool RadioLibWrapper::startSendRaw(const uint8_t* bytes, int len) {
   // PowerSaving variant
   stopReceiveDutyCycle();   // Cleanup: it checks _rx_ps_armed itself
 
+#ifdef LORA_PA_PROFILE
+  // Resolve the profile immediately before the board latches its PA pins.
+  if ((state & ~STATE_INT_READY) == STATE_TX_WAIT) return false;
+  const int8_t drive = radioDriveDbm(_requestedDbm);
+  if (drive != _appliedDrive) {
+    if (_radio->standby() != RADIOLIB_ERR_NONE) return false;
+    state = STATE_IDLE;
+    if (_radio->setOutputPower(drive) != RADIOLIB_ERR_NONE) {
+      _appliedDrive = INT16_MIN;
+      return false;
+    }
+    _appliedDrive = drive;
+  }
+#endif
   _board->onBeforeTransmit();
   int err = _radio->startTransmit((uint8_t *) bytes, len);
   if (err == RADIOLIB_ERR_NONE) {
