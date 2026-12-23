@@ -107,7 +107,7 @@ private:
       def("fem_rxgain", _parent->radio_fem_rxgain);
       def("fem_txgain", _parent->radio_fem_txgain);
       def("fem_rxps", _parent->radio_fem_rxps); // PowerSaving variant
-      def("tx", _parent->tx_power_dbm);
+      defTxPower(_parent->tx_power_dbm);
       def("af", _parent->airtime_factor);
       def("rxdelay", _parent->rx_delay_base);
       def("f_txdelay", _parent->tx_delay_factor);

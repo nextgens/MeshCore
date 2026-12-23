@@ -2,6 +2,7 @@
 #include "ConfigSerializer.h"
 #include "KeyValueStore.h"
 #include "radiolib/RXPowerSaving.h"
+#include "radiolib/PaCalibration.h"
 
 class CommonRadioPrefs : public ConfigSerializer, public KeyValueStore {
   // PowerSaving variant
@@ -9,7 +10,29 @@ class CommonRadioPrefs : public ConfigSerializer, public KeyValueStore {
   float _active_bw = 0;
 protected:
   CommonRadioPrefs() { }
+
+#ifdef HAS_PA_MAPPING
+  int8_t legacyDrive = PA_NO_DRIVE;
+#endif
+  void defTxPower(int8_t& dbm) {
+#ifdef HAS_PA_MAPPING
+    if (_context->op() == READ) def("tx", legacyDrive);
+    def("tx_out", dbm);
+#else
+    def("tx", dbm);
+#endif
+  }
 public:
+#ifdef HAS_PA_MAPPING
+  // Wait for the whole file since fem_txgain can follow tx.
+  bool migrateTxPower() {
+    if (legacyDrive == PA_NO_DRIVE) return false;
+    setTxPower(legacyTxPower(legacyDrive, getFEMTxGain() == 1));
+    legacyDrive = PA_NO_DRIVE;
+    return true;
+  }
+#endif
+
   virtual float getFreq() const = 0;
   virtual void setFreq(float f) = 0;
 
