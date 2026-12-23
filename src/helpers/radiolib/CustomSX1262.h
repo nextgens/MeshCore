@@ -3,6 +3,10 @@
 #include <RadioLib.h>
 #include "MeshCore.h"
 
+#ifdef LORA_PA_CALIBRATION
+  #include "PaCalibration.h"
+#endif
+
 #ifndef SX126X_REGISTER_PATCH
   #define SX126X_REGISTER_PATCH 1
 #endif
@@ -15,6 +19,15 @@ class CustomSX1262 : public SX1262 {
 
   public:
     CustomSX1262(Module *mod) : SX1262(mod) { }
+
+  #ifdef LORA_PA_CALIBRATION
+    // RadioLib begin() and runtime TX power changes both use this overload.
+    using SX1262::setOutputPower;
+    int16_t setOutputPower(int8_t dbm) override {
+      static constexpr PaCalibrationPoint calibration[] = LORA_PA_CALIBRATION;
+      return SX1262::setOutputPower(paDriveForOutput(dbm, calibration));
+    }
+  #endif
 
   #ifdef RP2040_PLATFORM
     bool std_init(SPIClassRP2040* spi = NULL)
