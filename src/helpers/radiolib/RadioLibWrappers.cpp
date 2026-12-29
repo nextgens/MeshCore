@@ -23,14 +23,14 @@
 
 static volatile uint8_t state = STATE_IDLE;
 
-#if NRF52_COMPANION_IDLE_MS
+#if defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
 static StaticSemaphore_t irqStorage;
 static SemaphoreHandle_t radioIRQ;
 
 void RadioLibWrapper::waitForRadio() {
   // Blocking the loop task also lets FreeRTOS suppress its periodic tick.
   // An IRQ between the state check and the wait leaves a pending signal.
-  xSemaphoreTake(radioIRQ, pdMS_TO_TICKS(NRF52_COMPANION_IDLE_MS));
+  xSemaphoreTake(radioIRQ, pdMS_TO_TICKS(12));  // bound polling delay for buttons and sensors
 }
 #endif
 
@@ -43,7 +43,7 @@ static
 void setFlag(void) {
   // we sent a packet, set the flag
   state |= STATE_INT_READY;
-#if NRF52_COMPANION_IDLE_MS
+#if defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
   if (__get_IPSR()) {
     BaseType_t reschedule = pdFALSE;
     xSemaphoreGiveFromISR(radioIRQ, &reschedule);
@@ -56,7 +56,7 @@ void setFlag(void) {
 }
 
 void RadioLibWrapper::begin() {
-#if NRF52_COMPANION_IDLE_MS
+#if defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
   radioIRQ = xSemaphoreCreateBinaryStatic(&irqStorage);
 #endif
   _radio->setPacketReceivedAction(setFlag);  // this is also SentComplete interrupt

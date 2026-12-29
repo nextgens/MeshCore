@@ -396,12 +396,18 @@ void loop() {
 #else
   if (the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {
 #if defined(NRF52_PLATFORM)
-  #if NRF52_COMPANION_IDLE_MS
-    // Keep normal polling during UI activity, GPS acquisition and BLE/USB use.
+  #ifdef BLE_PIN_CODE
     auto gps = sensors.getLocationProvider();
-    if ((!gps || !gps->isActive()) && !display.isOn() &&
-        !board.isExternalPowered() && !Bluefruit.connected() && !radio_driver.needsFrequentPolling()) {
+    bool poll = radio_driver.needsFrequentPolling() || board.isExternalPowered() || Bluefruit.connected() ||
+                (gps ? gps->isActive() : the_mesh.getNodePrefs()->gps_enabled);
+    #ifdef DISPLAY_CLASS
+    poll |= display.isOn();
+    #endif
+    if (!poll) {
+      // Preserve board-specific RX front-end control during the wait.
+      board.onBeforeLightSleep();
       radio_driver.waitForRadio();
+      board.onAfterLightSleep();
     } else
   #endif
     {
