@@ -21,6 +21,9 @@
 class PowerSaving {
 public:
 #if defined(ESP32_PLATFORM)
+#if defined(BLE_PIN_CODE) && CONFIG_IDF_TARGET_ESP32S3
+  static void getSleepStatus(char* reply);
+#endif
   static void applyCompanionPowerSaving(bool enabled);
   static void enableCompanionPowerSaving();
   static void disableCompanionPowerSaving();

@@ -2246,6 +2246,12 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     strcpy(reply, _prefs.powersaving_enabled ? "on" : "off");
     return true;
   }
+#if defined(BLE_PIN_CODE) && CONFIG_IDF_TARGET_ESP32S3
+  if (strcmp(command, "powersaving status") == 0) {
+    PowerSaving::getSleepStatus(reply);
+    return true;
+  }
+#endif
   if (strcmp(command, "powersaving") == 0) {
     strcpy(reply, _prefs.powersaving_enabled ? "on" : "off");
     return true;

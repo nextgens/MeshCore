@@ -1,6 +1,22 @@
 #include "helpers/PowerSaving.h"
 
 #if defined(ESP32_PLATFORM)
+static bool usbLockHeld = false;
+static esp_err_t btSleepResult = ESP_ERR_INVALID_STATE;
+static esp_err_t pmResult = ESP_ERR_INVALID_STATE;
+
+#if defined(BLE_PIN_CODE) && CONFIG_IDF_TARGET_ESP32S3
+void PowerSaving::getSleepStatus(char* reply) {
+  esp_pm_config_esp32s3_t config = {};
+  bool configured = esp_pm_get_configuration(&config) == ESP_OK;
+  bool running = esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_ENABLED;
+  snprintf(reply, 128, "bt_rc=%d pm_rc=%d light=%d usb_lock=%d bt_asleep=%d clk=%d",
+           (int)btSleepResult, (int)pmResult, configured ? (int)config.light_sleep_enable : -1,
+           usbLockHeld, running ? (int)esp_bt_controller_is_sleeping() : -1,
+           running ? (int)esp_bt_get_lpclk_src() : -1);
+}
+#endif
+
 // PowerSaving for companions
 void PowerSaving::applyCompanionPowerSaving(bool powersaving_enabled) {
   if (powersaving_enabled) {
@@ -13,7 +29,8 @@ void PowerSaving::applyCompanionPowerSaving(bool powersaving_enabled) {
 void PowerSaving::enableCompanionPowerSaving() {
 #if defined(BLE_PIN_CODE) && !CONFIG_IDF_TARGET_ESP32C6
   // Enable BLE sleep
-  esp_bt_sleep_enable();
+  btSleepResult = esp_bt_sleep_enable();
+  if (btSleepResult != ESP_OK) POWERSAVING_DEBUG_PRINTLN("BLE sleep enable failed: %d", btSleepResult);
 #endif
 
   // Configure Power Management
@@ -32,7 +49,8 @@ void PowerSaving::enableCompanionPowerSaving() {
 void PowerSaving::disableCompanionPowerSaving() {
 #if defined(BLE_PIN_CODE) && !CONFIG_IDF_TARGET_ESP32C6
   // Disable BLE sleep
-  esp_bt_sleep_disable();
+  btSleepResult = esp_bt_sleep_disable();
+  if (btSleepResult != ESP_OK) POWERSAVING_DEBUG_PRINTLN("BLE sleep disable failed: %d", btSleepResult);
 #endif
 
   // Configure Power Management
@@ -58,6 +76,7 @@ esp_err_t PowerSaving::configurePowerManagement(int max_freq_mhz, int min_freq_m
   // Set PM Config
   pm_config = { .max_freq_mhz = max_freq_mhz, .min_freq_mhz = min_freq_mhz, .light_sleep_enable = light_sleep_enable };
   esp_err_t errPM = esp_pm_configure(&pm_config);
+  pmResult = errPM;
   if (errPM == ESP_OK) {
     POWERSAVING_DEBUG_PRINTLN("Power Management configured successfully");
   } else {
@@ -96,13 +115,12 @@ void PowerSaving::updateUsbPowerLocks() {
 #if ESP32_HW_USB_CDC
   // Lock handle and state are "static" so they persist between loop() calls
   static esp_pm_lock_handle_t no_sleep_lock = NULL; // Prevents auto light sleep while held
-  static bool held = false;                         // True while we currently hold the lock
 
   // Create the lock once, on the first call.
   // NO_LIGHT_SLEEP: while held, FreeRTOS idle never enters auto light sleep.
   // Light sleep stops the USB Serial/JTAG peripheral and breaks the USB connection.
   if (no_sleep_lock == NULL) {
-    esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "usb_no_ls", &no_sleep_lock);
+    if (esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "usb_no_ls", &no_sleep_lock) != ESP_OK) return;
   }
 
   // Debounced check: true while a PC (USB host) is connected,
@@ -111,15 +129,13 @@ void PowerSaving::updateUsbPowerLocks() {
 
   // PC connected (and lock not yet held): block auto light sleep.
   // Locks are reference-counted, so acquire only once per connection (tracked by "held").
-  if (connected && !held) {
-    esp_pm_lock_acquire(no_sleep_lock);
-    held = true;
+  if (connected && !usbLockHeld && esp_pm_lock_acquire(no_sleep_lock) == ESP_OK) {
+    usbLockHeld = true;
   }
 
   // PC gone (and lock held): release it so auto light sleep is allowed again
-  if (!connected && held) {
-    esp_pm_lock_release(no_sleep_lock);
-    held = false;
+  if (!connected && usbLockHeld && esp_pm_lock_release(no_sleep_lock) == ESP_OK) {
+    usbLockHeld = false;
   }
 #endif
 }
