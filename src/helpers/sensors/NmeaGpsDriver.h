@@ -108,7 +108,7 @@ class NmeaGpsDriver : public GpsDriver {
     int _hardwareEnablePin = -1;
     int _hardwareEnableActive = HIGH;
     bool _started = false;
-#ifdef NRF52_PLATFORM
+#if defined(NRF52_PLATFORM) || defined(ESP32_PLATFORM)
     bool _ownsSerial = false;
 #endif
 #if !GPS_SWITCH_IS_HARDWARE
@@ -121,8 +121,8 @@ class NmeaGpsDriver : public GpsDriver {
     void startHardware() {
         if (_hardwareSerial == nullptr || _started) return;
 
-#ifdef NRF52_PLATFORM
-        // Adafruit Uart::begin() leaves an already open port alone.
+#if defined(NRF52_PLATFORM) || defined(ESP32_PLATFORM)
+        // Leave a port opened by the board or another driver alone.
         _ownsSerial = !(*_hardwareSerial);
         if (_ownsSerial)
 #endif
@@ -190,7 +190,7 @@ class NmeaGpsDriver : public GpsDriver {
     }
 
     void detectBaudRate() {
-#ifdef NRF52_PLATFORM
+#if defined(NRF52_PLATFORM) || defined(ESP32_PLATFORM)
         if (!_ownsSerial) return;
 #endif
         const uint32_t configured = _baudRate;
@@ -205,9 +205,18 @@ class NmeaGpsDriver : public GpsDriver {
     void stopHardware() {
         if (!_started) return;
 
-#ifdef NRF52_PLATFORM
-        // Release UARTE before cutting power. Some board drivers already did this.
-        if (_ownsSerial && *_hardwareSerial) _hardwareSerial->end();
+#if defined(NRF52_PLATFORM) || defined(ESP32_PLATFORM)
+        // Some boards already closed the port while putting the GPS to sleep.
+        if (_ownsSerial && *_hardwareSerial) {
+            _hardwareSerial->end();
+#ifdef ESP32_PLATFORM
+            // Leave no pull-up or output driving an unpowered receiver.
+            if (_txPin >= 0 && _rxPin >= 0) {
+                pinMode(_txPin, INPUT);
+                pinMode(_rxPin, INPUT);
+            }
+#endif
+        }
 #endif
         if (_enablePin != -1) digitalWrite(_enablePin, !_enableActive);
         if (_resetPin != -1) digitalWrite(_resetPin, _resetActive);
