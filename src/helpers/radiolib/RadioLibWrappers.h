@@ -117,6 +117,9 @@ public:
   void onSendFinished() override;
   bool isInRecvMode() const override;
   bool needsFrequentPolling() const;
+#if NRF52_COMPANION_IDLE_MS
+  void waitForRadio();
+#endif
   bool isChannelActive();
 
   // PowerSaving variant

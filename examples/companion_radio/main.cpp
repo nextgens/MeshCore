@@ -396,7 +396,17 @@ void loop() {
 #else
   if (the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {
 #if defined(NRF52_PLATFORM)
-    board.sleep(0); // nrf ignores seconds param, sleeps whenever possible
+  #if NRF52_COMPANION_IDLE_MS
+    // Keep normal polling during UI activity, GPS acquisition and BLE/USB use.
+    auto gps = sensors.getLocationProvider();
+    if ((!gps || !gps->isActive()) && !display.isOn() &&
+        !board.isExternalPowered() && !Bluefruit.connected() && !radio_driver.needsFrequentPolling()) {
+      radio_driver.waitForRadio();
+    } else
+  #endif
+    {
+      board.sleep(0);  // sleep until any interrupt
+    }
 #elif defined(ESP32_PLATFORM)
   #if defined(BLE_PIN_CODE)
       unsigned long delay_ms = bluetooth_interface.idleDelayMs(10);
