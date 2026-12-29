@@ -1,9 +1,7 @@
 #include <Arduino.h>   // needed for PlatformIO
 #include <Mesh.h>
 #include "MyMesh.h"
-#if COMPANION_EVENT_IDLE_MS
-#include <helpers/esp32/CompanionWake.h>
-#endif
+#include <helpers/CompanionWake.h>
 
 #if defined(ENABLE_WIFI_INTERFACE) && defined(ENABLE_ESP_MDNS)
 #define HAS_ESP_MDNS
@@ -163,8 +161,8 @@ void setup() {
   }
 #endif
 
-#if COMPANION_EVENT_IDLE_MS
-  CompanionWake::begin();  // before RadioLib or BLE can signal
+#if defined(BLE_PIN_CODE) && (defined(ESP32_PLATFORM) || defined(NRF52_PLATFORM))
+  CompanionWake::begin(board.getIRQGpio());  // before RadioLib or BLE can signal
 #endif
   if (!radio_init()) { halt(); }
 
@@ -385,53 +383,6 @@ void loop() {
 #endif
 
   // PowerSaving variant
-#if COMPANION_EVENT_IDLE_MS
-  if (the_mesh.getNodePrefs()->powersaving_enabled) {
-    bool poll = radio_driver.needsFrequentPolling() || PowerSaving::hasUsbPendingWork();
-#ifdef ENABLE_WIFI_INTERFACE
-    poll |= wifi_enabled && wifi_ssid[0];
-#endif
-    uint32_t limit = poll ? 10 : COMPANION_EVENT_IDLE_MS;
-#ifdef DISPLAY_CLASS
-    limit = ui_task.idleDelayMs(user_btn.hasPendingClick() ? 10 : limit);
-#endif
-    CompanionWake::wait(bluetooth_interface.idleDelayMs(the_mesh.idleDelayMs(limit)));
-  }
-#else
-  if (the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {
-#if defined(NRF52_PLATFORM)
-  #ifdef BLE_PIN_CODE
-    auto gps = sensors.getLocationProvider();
-    bool poll = radio_driver.needsFrequentPolling() || board.isExternalPowered() || Bluefruit.connected() ||
-                (gps ? gps->isActive() : the_mesh.getNodePrefs()->gps_enabled);
-    #ifdef DISPLAY_CLASS
-    poll |= display.isOn();
-    #endif
-    if (!poll) {
-      // Preserve board-specific RX front-end control during the wait.
-      board.onBeforeLightSleep();
-      radio_driver.waitForRadio();
-      board.onAfterLightSleep();
-    } else
-  #endif
-    {
-      board.sleep(0);  // sleep until any interrupt
-    }
-#elif defined(ESP32_PLATFORM)
-  #if defined(BLE_PIN_CODE)
-      unsigned long delay_ms = bluetooth_interface.idleDelayMs(10);
-      if (delay_ms) vTaskDelay(pdMS_TO_TICKS(delay_ms));
-  #elif defined(ENABLE_USB_INTERFACE)
-    if (!PowerSaving::hasUsbPendingWork() && 
-        !usb_serial_interface.isReadBusy() && !usb_serial_interface.isWriteBusy()) {
-      vTaskDelay(pdMS_TO_TICKS(10)); // attempt to sleep
-    }
-#endif
-#endif
-  }
-#endif
-
-  // PowerSaving variant
 #if defined(ESP32_PLATFORM)
   static uint8_t applied_powersaving = the_mesh.getNodePrefs()->powersaving_enabled;
   if (the_mesh.getNodePrefs()->powersaving_enabled != applied_powersaving) { // changed via CLI
@@ -442,6 +393,48 @@ void loop() {
   // no auto light sleep while connected to USB host
   PowerSaving::updateUsbPowerLocks();
 #endif
+
+  if (the_mesh.getNodePrefs()->powersaving_enabled) {
+#if defined(ESP32_PLATFORM) && defined(BLE_PIN_CODE)
+    bool poll = radio_driver.needsFrequentPolling() || PowerSaving::hasUsbPendingWork();
+#ifdef ENABLE_WIFI_INTERFACE
+    poll |= wifi_enabled && wifi_ssid[0];
+#endif
+    uint32_t limit = poll ? 10 : 100;
+#ifdef DISPLAY_CLASS
+    limit = ui_task.idleDelayMs(limit);
+#endif
+    limit = the_mesh.idleDelayMs(limit);
+    if (!the_mesh.isCLIRescue()) limit = bluetooth_interface.idleDelayMs(limit);
+    CompanionWake::wait(limit);
+#elif defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
+    // Keep button and sensor polling bounded even with no radio activity.
+    uint32_t limit = the_mesh.idleDelayMs(12);
+    if (limit) {
+      auto gps = sensors.getLocationProvider();
+      bool poll = radio_driver.needsFrequentPolling() || board.isExternalPowered() ||
+                  (gps ? gps->isActive() : the_mesh.getNodePrefs()->gps_enabled);
+#ifdef DISPLAY_CLASS
+      poll |= ui_task.hasDisplay() && display.isOn();
+#endif
+      if (!the_mesh.isCLIRescue()) limit = bluetooth_interface.idleDelayMs(limit);
+      if (poll || !limit) {
+        board.sleep(0);
+      } else {
+        board.onBeforeLightSleep();
+        CompanionWake::wait(limit);
+        board.onAfterLightSleep();
+      }
+    }
+#elif defined(NRF52_PLATFORM)
+    if (!the_mesh.hasPendingWork()) board.sleep(0);
+#elif defined(ESP32_PLATFORM) && defined(ENABLE_USB_INTERFACE)
+    if (!the_mesh.hasPendingWork() && !PowerSaving::hasUsbPendingWork() &&
+        !usb_serial_interface.isReadBusy() && !usb_serial_interface.isWriteBusy()) {
+      vTaskDelay(pdMS_TO_TICKS(10));
+    }
+#endif
+  }
 
 #ifdef ENABLE_WIFI_INTERFACE
   if (wifi_enabled) {

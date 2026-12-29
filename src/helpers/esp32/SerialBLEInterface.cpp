@@ -1,8 +1,6 @@
 #include "SerialBLEInterface.h"
 #include "esp_mac.h"
-#if COMPANION_EVENT_IDLE_MS
-#include <helpers/esp32/CompanionWake.h>
-#endif
+#include <helpers/CompanionWake.h>
 
 // See the following for generating UUIDs:
 // https://www.uuidgenerator.net/
@@ -218,9 +216,7 @@ void SerialBLEInterface::onAuthenticationComplete(esp_ble_auth_cmpl_t cmpl) {
     pServer->disconnect(pServer->getConnId());
     adv_restart_time = millis() + ADVERT_RESTART_DELAY;
   }
-#if COMPANION_EVENT_IDLE_MS
   CompanionWake::signal();
-#endif
 }
 
 // -------- BLEServerCallbacks methods
@@ -246,9 +242,7 @@ void SerialBLEInterface::onDisconnect(BLEServer* pServer) {
   if (_isEnabled) {
     adv_restart_time = millis() + ADVERT_RESTART_DELAY;
   }
-#if COMPANION_EVENT_IDLE_MS
   CompanionWake::signal();
-#endif
 }
 
 // -------- BLECharacteristicCallbacks methods
@@ -270,9 +264,7 @@ void SerialBLEInterface::onWrite(BLECharacteristic* pCharacteristic, esp_ble_gat
     if (xQueueSend(recv_queue, &frame, 0) != pdTRUE) {
       BLE_DEBUG_PRINTLN("ERROR: onWrite(), recv_queue is full!");
     }
-#if COMPANION_EVENT_IDLE_MS
     CompanionWake::signal();
-#endif
   }
 }
 
@@ -348,13 +340,11 @@ bool SerialBLEInterface::isWriteBusy() const {
 unsigned long SerialBLEInterface::idleDelayMs(unsigned long limit) const {
   if (!_isEnabled) return limit;
   if (isReadBusy()) return 0;
-#if COMPANION_EVENT_IDLE_MS
   if (adv_restart_time) {
     int32_t left = (int32_t)(adv_restart_time - millis());
     if (left <= 0) return 0;
     limit = min(limit, (unsigned long)left);
   }
-#endif
   if (!send_queue_len) return limit;
   unsigned long elapsed = millis() - _last_write;
   return elapsed >= BLE_WRITE_MIN_INTERVAL ? 0 : min(limit, BLE_WRITE_MIN_INTERVAL - elapsed);

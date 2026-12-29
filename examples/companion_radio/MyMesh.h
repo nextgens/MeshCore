@@ -193,7 +193,8 @@ public:
 
   // To check if there is pending work
   bool hasPendingWork() const;
-#if COMPANION_EVENT_IDLE_MS
+#if defined(BLE_PIN_CODE) && (defined(ESP32_PLATFORM) || defined(NRF52_PLATFORM))
+  bool isCLIRescue() const { return _cli_rescue; }
   uint32_t idleDelayMs(uint32_t limit) const;
 #endif
 

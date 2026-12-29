@@ -30,8 +30,12 @@ class StaticPoolPacketManager : public mesh::PacketManager {
 
 public:
   StaticPoolPacketManager(int pool_size);
-  void includeDeadlines(IdleDeadline& idle) const {
-    send_queue.includeDeadlines(idle);
+  void includeDeadlines(IdleDeadline& idle, uint32_t nextTx) const {
+    // An overdue packet cannot be sent during CAD or airtime backoff.
+    IdleDeadline tx = idle;
+    send_queue.includeDeadlines(tx);
+    if ((int32_t)(nextTx - idle.now) > (int32_t)tx.remaining) idle.include(nextTx);
+    else idle.remaining = tx.remaining;
     rx_queue.includeDeadlines(idle);
   }
 

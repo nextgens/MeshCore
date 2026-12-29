@@ -1,9 +1,7 @@
 
 #define RADIOLIB_STATIC_ONLY 1
 #include "RadioLibWrappers.h"
-#if COMPANION_EVENT_IDLE_MS
-#include <helpers/esp32/CompanionWake.h>
-#endif
+#include <helpers/CompanionWake.h>
 
 #define STATE_IDLE       0
 #define STATE_RX         1
@@ -23,17 +21,6 @@
 
 static volatile uint8_t state = STATE_IDLE;
 
-#if defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
-static StaticSemaphore_t irqStorage;
-static SemaphoreHandle_t radioIRQ;
-
-void RadioLibWrapper::waitForRadio() {
-  // Blocking the loop task also lets FreeRTOS suppress its periodic tick.
-  // An IRQ between the state check and the wait leaves a pending signal.
-  xSemaphoreTake(radioIRQ, pdMS_TO_TICKS(12));  // bound polling delay for buttons and sensors
-}
-#endif
-
 // this function is called when a complete packet
 // is transmitted by the module
 static
@@ -43,22 +30,10 @@ static
 void setFlag(void) {
   // we sent a packet, set the flag
   state |= STATE_INT_READY;
-#if defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
-  if (__get_IPSR()) {
-    BaseType_t reschedule = pdFALSE;
-    xSemaphoreGiveFromISR(radioIRQ, &reschedule);
-    portYIELD_FROM_ISR(reschedule);
-  }
-#endif
-#if COMPANION_EVENT_IDLE_MS
-  if (xPortInIsrContext()) CompanionWake::radioInterrupt();
-#endif
+  CompanionWake::radioInterrupt();
 }
 
 void RadioLibWrapper::begin() {
-#if defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
-  radioIRQ = xSemaphoreCreateBinaryStatic(&irqStorage);
-#endif
   _radio->setPacketReceivedAction(setFlag);  // this is also SentComplete interrupt
   _preamble_sf = getSpreadingFactor();
   _radio->setPreambleLength(preambleLengthForSF(_preamble_sf)); // longer preamble for lower SF improves reliability

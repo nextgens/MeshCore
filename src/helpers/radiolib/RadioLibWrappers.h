@@ -117,9 +117,6 @@ public:
   void onSendFinished() override;
   bool isInRecvMode() const override;
   bool needsFrequentPolling() const;
-#if defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
-  void waitForRadio();
-#endif
   bool isChannelActive();
 
   // PowerSaving variant
