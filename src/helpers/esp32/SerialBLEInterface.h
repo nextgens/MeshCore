@@ -27,7 +27,7 @@ class SerialBLEInterface : public BaseSerialInterface, BLESecurityCallbacks, BLE
   void startAdvertising(bool fast);
   int8_t _tx_dbm = 3;        // TX Power. ESP32 default is +3 dBm
   uint16_t _conn_ms = 60;   // Idle connection interval. 0 = leave the interval to the phone
-  uint8_t _conn_latency = 1; // Idle slave latency (also the iOS-safe cap)
+  uint8_t _conn_latency = 4; // Skip up to four idle events (375 ms at 75 ms)
   uint16_t _sync_ms = 15;    // Fast interval while the app is talking. 0 = never switch
   uint16_t _quiet_s = 2;     // Seconds of BLE silence before dropping to conn/lat
 
