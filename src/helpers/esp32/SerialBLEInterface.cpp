@@ -36,7 +36,7 @@ static esp_power_level_t bleTxPowerLevel(int8_t dbm) {
 }
 
 // PowerSaving variant
-static uint16_t bleIntervalUnits(uint16_t ms, float unit_ms) {
+static uint16_t bleIntervalUnits(float ms, float unit_ms) {
   uint16_t units = (uint16_t)(ms / unit_ms + 0.5f);
   return units < 6 ? 6 : units;   // BLE minimum is 7.5 ms
 }
@@ -99,7 +99,7 @@ void SerialBLEInterface::startAdvertising(bool fast) {
   _fast_adv = fast;
   _adv_started = millis();
   auto* adv = pServer->getAdvertising();
-  uint16_t units = bleIntervalUnits(fast ? 20 : 1285, BLE_ADV_UNIT_MS);
+  const uint16_t units = bleIntervalUnits(fast ? 20.0f : 546.25f, BLE_ADV_UNIT_MS);
   adv->setMinInterval(units);
   adv->setMaxInterval(units);
   adv->start();
