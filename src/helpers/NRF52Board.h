@@ -61,7 +61,7 @@ public:
   virtual void sleep(uint32_t secs) override;
   // PowerSaving variant
   // Run around the wait in sleep(), with interrupts enabled. Must stay short.
-  virtual void onBeforeLightSleep() { }
+  virtual void onBeforeLightSleep();
   virtual void onAfterLightSleep() { }
   bool isExternalPowered() override;
 

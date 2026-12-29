@@ -149,6 +149,7 @@ void T096Board::attachDynamicPrefs(KeyValueStore* prefs) {
 
 // PowerSaving variant
 void T096Board::onBeforeLightSleep() {
+  NRF52Board::onBeforeLightSleep();
   fem_rxps_gate.beforeSleep(loRaFEMControl.isLnaCanControl(), isLoRaFemLnaEnabled());
 }
 

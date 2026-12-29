@@ -4,6 +4,9 @@
 
 #include <bluefruit.h>
 #include <nrf_soc.h>
+#if defined(NRF52840_XXAA)
+#include <nrf52_erratas.h>
+#endif
 
 #ifdef USE_CC310_HW_CRYPTO
 #include <Adafruit_nRFCrypto.h>
@@ -296,6 +299,20 @@ void NRF52Board::sleep(uint32_t secs) {
   }
 
   onAfterLightSleep();    // PowerSaving variant
+}
+
+void NRF52Board::onBeforeLightSleep() {
+#if defined(NRF52840_XXAA)
+  // nRF52840 anomaly 195. Arduino ends transactions by disabling SPIM3
+  // without running the workaround in nrfx_spim_uninit().
+  if (nrf52_errata_195() && !(NRF_SPIM3->PSEL.SCK & SPIM_PSEL_SCK_CONNECT_Msk)) {
+    taskENTER_CRITICAL();
+    if (NRF_SPIM3->ENABLE == 0) {
+      *reinterpret_cast<volatile uint32_t *>(0x4002F004) = 1;
+    }
+    taskEXIT_CRITICAL();
+  }
+#endif
 }
 
 // Temperature from NRF52 MCU
