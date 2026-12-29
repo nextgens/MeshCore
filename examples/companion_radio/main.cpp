@@ -401,7 +401,16 @@ void loop() {
     poll |= wifi_enabled && wifi_ssid[0];
 #endif
     uint32_t limit = poll ? 10 : 100;
+#if ESP32_HW_USB_CDC && CONFIG_PM_ENABLE && CONFIG_FREERTOS_USE_TICKLESS_IDLE
+    // RXPS runs on the radio. An IRQ, a BLE event or an earlier deadline ends the wait.
+    if (!poll && bluetooth_interface.isEnabled() && !bluetooth_interface.isConnected() &&
+        radio_driver.getRxPowerSavingStatus().armed) {
+      auto gps = sensors.getLocationProvider();
+      if (!gps || !gps->isActive()) limit = 250;
+    }
+#endif
 #ifdef DISPLAY_CLASS
+    if (limit > 100 && ui_task.hasDisplay() && display.isOn()) limit = 100;
     limit = ui_task.idleDelayMs(limit);
 #endif
     limit = the_mesh.idleDelayMs(limit);
