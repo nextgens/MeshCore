@@ -22,6 +22,9 @@
 
 #include <helpers/ui/AbstractUITask.h>
 #include <helpers/CompanionNodePrefs.h>
+#if COMPANION_EVENT_IDLE_MS
+#include <helpers/IdleDeadline.h>
+#endif
 
 #ifdef UI_NO_DISCOVER_SCREEN
   #error "UI_NO_DISCOVER_SCREEN is obsolete - use -D UI_DISCOVER_SCREEN=0 instead"
@@ -114,6 +117,22 @@ public:
   int  getMsgCount() const { return _msgcount; }
   bool hasDisplay() const { return _display != NULL; }
   bool isButtonPressed() const;
+#if COMPANION_EVENT_IDLE_MS
+  uint32_t idleDelayMs(uint32_t limit) {
+#ifdef PIN_BUZZER
+    if (buzzer.isPlaying() && limit > 10) limit = 10;
+#endif
+    IdleDeadline idle{millis(), limit};
+    if (_display && _display->isOn()) {
+      if (curr) idle.include(_next_refresh);
+      if (_node_prefs->ui_auto_off_delay) idle.include(_auto_off);
+    }
+#ifdef AUTO_SHUTDOWN_MILLIVOLTS
+    idle.include(next_batt_chck);
+#endif
+    return idle.remaining;
+  }
+#endif
 #if UI_HAS_JOYSTICK
   bool isLocked() const { return _locked; }
 #endif

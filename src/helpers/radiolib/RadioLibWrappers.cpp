@@ -1,6 +1,9 @@
 
 #define RADIOLIB_STATIC_ONLY 1
 #include "RadioLibWrappers.h"
+#if COMPANION_EVENT_IDLE_MS
+#include <helpers/esp32/CompanionWake.h>
+#endif
 
 #define STATE_IDLE       0
 #define STATE_RX         1
@@ -29,6 +32,9 @@ static
 void setFlag(void) {
   // we sent a packet, set the flag
   state |= STATE_INT_READY;
+#if COMPANION_EVENT_IDLE_MS
+  if (xPortInIsrContext()) CompanionWake::radioInterrupt();
+#endif
 }
 
 void RadioLibWrapper::begin() {
@@ -147,6 +153,11 @@ void RadioLibWrapper::startRecv() {
   } else {
     MESH_DEBUG_PRINTLN("RadioLibWrapper: error: startReceive(%d)", err);
   }
+}
+
+bool RadioLibWrapper::needsFrequentPolling() const {
+  return state != STATE_RX || _rx_ps_restart_pending ||
+         (!_rx_ps_armed && _num_floor_samples < NUM_NOISE_FLOOR_SAMPLES);
 }
 
 bool RadioLibWrapper::isInRecvMode() const {
