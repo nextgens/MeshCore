@@ -277,6 +277,13 @@ void NRF52Board::sleep(uint32_t secs) {
   NVIC_ClearPendingIRQ(FPU_IRQn);
   #endif
 
+  #if defined(NRF_CRYPTOCELL) && defined(USE_CC310_HW_CRYPTO)
+  // Like the Adafruit core, clear a stale completion before waiting for events.
+  if (!NVIC_GetEnableIRQ(CRYPTOCELL_IRQn) && NVIC_GetPendingIRQ(CRYPTOCELL_IRQn)) {
+    NVIC_ClearPendingIRQ(CRYPTOCELL_IRQn);
+  }
+  #endif
+
   // On nRF52, we use event-driven sleep instead of timed sleep
   // The 'secs' parameter is ignored - we wake on any interrupt
   uint8_t sd_enabled = 0;
