@@ -101,7 +101,7 @@ void SerialBLEInterface::startAdvertising(bool fast) {
   _fast_adv = fast;
   _adv_started = millis();
   auto* adv = pServer->getAdvertising();
-  uint16_t units = bleIntervalUnits(fast ? 20 : 760, BLE_ADV_UNIT_MS);
+  uint16_t units = bleIntervalUnits(fast ? 20 : 1285, BLE_ADV_UNIT_MS);
   adv->setMinInterval(units);
   adv->setMaxInterval(units);
   adv->start();

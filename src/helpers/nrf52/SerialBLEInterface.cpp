@@ -16,9 +16,7 @@
 
 // Advertising parameters
 #define BLE_ADV_INTERVAL_MIN       32     // 20ms (units: 0.625ms)
-#ifndef BLE_ADV_INTERVAL_MAX
-#define BLE_ADV_INTERVAL_MAX       1216   // 760ms (units: 0.625ms)
-#endif
+#define BLE_ADV_INTERVAL_MAX       2056   // 1285ms (units: 0.625ms)
 #define BLE_ADV_FAST_TIMEOUT       30     // seconds
 
 // RX drain buffer size for overflow protection
