@@ -193,6 +193,9 @@ public:
 
   // To check if there is pending work
   bool hasPendingWork() const;
+#if COMPANION_EVENT_IDLE_MS
+  uint32_t idleDelayMs(uint32_t limit) const;
+#endif
 
   // PowerSaving variant
   // uptime that keeps counting past the 49.7-day millis() wrap (same as the repeater/room server)

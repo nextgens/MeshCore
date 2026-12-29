@@ -2667,6 +2667,20 @@ void MyMesh::loop() {
 }
 
 // PowerSaving variant
+#if COMPANION_EVENT_IDLE_MS
+uint32_t MyMesh::idleDelayMs(uint32_t limit) const {
+  if (isTransmitting() || hasPendingLoopback() ||
+      _prefs.getRadioPrefs()->isRxPowerSavingCalibrationActive()) return 0;
+  if (_cli_rescue || _iter_started || _prefs.gps_enabled) limit = min(limit, 10U);
+  IdleDeadline idle{millis(), limit};
+  // MyMesh constructs its dispatcher with a StaticPoolPacketManager.
+  static_cast<const StaticPoolPacketManager*>(_mgr)->includeDeadlines(idle);
+  if (dirty_contacts_expiry) idle.include(dirty_contacts_expiry);
+  if (sendTimeout()) idle.include(sendTimeout());
+  return idle.remaining;
+}
+#endif
+
 // To check if there is pending work
 bool MyMesh::hasPendingWork() const {
   return _mgr->getOutboundTotal() > 0 || dirty_contacts_expiry != 0 || isTransmitting() || _prefs.getRadioPrefs()->isRxPowerSavingCalibrationActive();

@@ -1,6 +1,9 @@
 #include <Arduino.h>   // needed for PlatformIO
 #include <Mesh.h>
 #include "MyMesh.h"
+#if COMPANION_EVENT_IDLE_MS
+#include <helpers/esp32/CompanionWake.h>
+#endif
 
 #if defined(ENABLE_WIFI_INTERFACE) && defined(ENABLE_ESP_MDNS)
 #define HAS_ESP_MDNS
@@ -160,6 +163,9 @@ void setup() {
   }
 #endif
 
+#if COMPANION_EVENT_IDLE_MS
+  CompanionWake::begin();  // before RadioLib or BLE can signal
+#endif
   if (!radio_init()) { halt(); }
 
   fast_rng.begin(radio_driver.getRngSeed());
@@ -372,6 +378,19 @@ void loop() {
 #endif
 
   // PowerSaving variant
+#if COMPANION_EVENT_IDLE_MS
+  if (the_mesh.getNodePrefs()->powersaving_enabled) {
+    bool poll = radio_driver.needsFrequentPolling() || PowerSaving::hasUsbPendingWork();
+#ifdef ENABLE_WIFI_INTERFACE
+    poll |= wifi_enabled && wifi_ssid[0];
+#endif
+    uint32_t limit = poll ? 10 : COMPANION_EVENT_IDLE_MS;
+#ifdef DISPLAY_CLASS
+    limit = ui_task.idleDelayMs(user_btn.hasPendingClick() ? 10 : limit);
+#endif
+    CompanionWake::wait(bluetooth_interface.idleDelayMs(the_mesh.idleDelayMs(limit)));
+  }
+#else
   if (the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {
 #if defined(NRF52_PLATFORM)
     board.sleep(0); // nrf ignores seconds param, sleeps whenever possible
@@ -387,6 +406,7 @@ void loop() {
 #endif
 #endif
   }
+#endif
 
   // PowerSaving variant
 #if defined(ESP32_PLATFORM)

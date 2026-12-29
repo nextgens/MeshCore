@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Dispatcher.h>
+#include "IdleDeadline.h"
 
 class PacketQueue {
   mesh::Packet** _table;
@@ -14,6 +15,9 @@ public:
   bool add(mesh::Packet* packet, uint8_t priority, uint32_t scheduled_for);
   int count() const { return _num; }
   int countBefore(uint32_t now) const;
+  void includeDeadlines(IdleDeadline& idle) const {
+    for (int i = 0; i < _num; ++i) idle.include(_schedule_table[i]);
+  }
   mesh::Packet* itemAt(int i) const {
     if (i < 0 || i >= _num) return NULL;
     return _table[i];
@@ -26,6 +30,10 @@ class StaticPoolPacketManager : public mesh::PacketManager {
 
 public:
   StaticPoolPacketManager(int pool_size);
+  void includeDeadlines(IdleDeadline& idle) const {
+    send_queue.includeDeadlines(idle);
+    rx_queue.includeDeadlines(idle);
+  }
 
   mesh::Packet* allocNew() override;
   void free(mesh::Packet* packet) override;
