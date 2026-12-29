@@ -78,7 +78,7 @@ void SerialBLEInterface::pollConnParams() {
 
   // NULL requests the sync timing configured in the PPCP.
   const ble_gap_conn_params_t idle = {48, 60, 4, 400};  // 60-75 ms
-  const ble_gap_conn_params_t extended = {72, 84, 9, 600};  // 90-105 ms
+  const ble_gap_conn_params_t extended = {60, 72, 4, 400};  // 75-90 ms
   const auto* params = _profile == Extended ? &extended : _profile == Idle ? &idle : nullptr;
   uint32_t result = sd_ble_gap_conn_param_update(_conn_handle, params);
   if (result == NRF_ERROR_BUSY && _retries < 3) {

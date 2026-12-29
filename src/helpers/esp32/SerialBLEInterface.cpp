@@ -165,7 +165,7 @@ void SerialBLEInterface::pollConnParams() {
   if (BLE_EXTENDED_IDLE_SECONDS && quiet_ms >= BLE_EXTENDED_IDLE_SECONDS * 1000UL) {
     _extended = true;
     _fast = false;
-    pServer->updateConnParams(_peer_bda, 72, 84, 9, 600);  // 90-105 ms, 6 s timeout
+    pServer->updateConnParams(_peer_bda, 60, 72, 4, 400);  // 75-90 ms, 4 s timeout
     return;
   }
   if (_fast) {
