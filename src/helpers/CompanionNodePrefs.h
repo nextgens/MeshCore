@@ -126,7 +126,12 @@ private:
       def("int_thr", _parent->interference_threshold);
       def("rxgain", _parent->rx_boosted_gain);
       def("fem_rxgain", _parent->radio_fem_rxgain);   // fem_rxgain WAS mapped to wrong JSON property previously
+#if defined(ENABLE_FEM_RXPS_GATE) && defined(BLE_PIN_CODE)
+      // A repeater or room server can leave fem_rxps enabled in the same file.
+      def("ble_fem_rxps", _parent->radio_fem_rxps);
+#else
       def("fem_rxps", _parent->radio_fem_rxps); // PowerSaving variant
+#endif
       defTxPower(_parent->tx_power_dbm, _parent->radio_fem_txgain);
       def("af", _parent->airtime_factor);
       def("rxdelay", _parent->rx_delay_base);
