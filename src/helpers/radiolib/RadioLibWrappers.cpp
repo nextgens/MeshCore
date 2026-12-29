@@ -226,9 +226,6 @@ uint32_t RadioLibWrapper::getEstAirtimeFor(int len_bytes) {
 }
 
 bool RadioLibWrapper::startSendRaw(const uint8_t* bytes, int len) {
-  // PowerSaving variant
-  stopReceiveDutyCycle();   // Cleanup: it checks _rx_ps_armed itself
-
 #ifdef HAS_PA_MAPPING
   // Never transmit at a stale drive if a saved limit cannot be met.
   if ((state & ~STATE_INT_READY) == STATE_TX_WAIT) return false;
@@ -239,9 +236,13 @@ bool RadioLibWrapper::startSendRaw(const uint8_t* bytes, int len) {
   #endif
   // The valid range can change with the radio band even at the same drive.
   if (drive == PA_NO_DRIVE || _radio->checkOutputPower(drive, nullptr) != RADIOLIB_ERR_NONE) return false;
+#endif
+  // Reject unsupported power settings without interrupting RXPS.
+  stopReceiveDutyCycle();
+#ifdef HAS_PA_MAPPING
   if (drive != _appliedDrive) {
+    state = STATE_IDLE;  // Retry RX even if entering standby fails.
     if (_radio->standby() != RADIOLIB_ERR_NONE) return false;
-    state = STATE_IDLE;
     if (_radio->setOutputPower(drive) != RADIOLIB_ERR_NONE) {
       _appliedDrive = INT16_MIN;
       return false;
