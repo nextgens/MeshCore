@@ -136,6 +136,7 @@ void SerialBLEInterface::applyConnParams() {
 // Flip between the two profiles and tell the phone about it.
 void SerialBLEInterface::setFastProfile(bool fast) {
   _fast = fast;
+  _extended = false;
   _burst = 0;
   applyConnParams();
 }
@@ -148,7 +149,7 @@ void SerialBLEInterface::noteActivity() {
   _last_activity = millis();
   if (_fast || !_conn_ms || !_sync_ms) return;   // switching disabled, or already fast
 
-  if (++_burst < SYNC_BURST_FRAMES) return;
+  if (!_extended && ++_burst < SYNC_BURST_FRAMES) return;
 
   BLE_DEBUG_PRINTLN("SerialBLEInterface -> app burst, fast conn params");
   setFastProfile(true);
@@ -159,6 +160,13 @@ void SerialBLEInterface::pollConnParams() {
   if (!deviceConnected || !_conn_ms || !_sync_ms) return;
 
   unsigned long quiet_ms = millis() - _last_activity;
+  if (_extended) return;
+  if (BLE_EXTENDED_IDLE_SECONDS && quiet_ms >= BLE_EXTENDED_IDLE_SECONDS * 1000UL) {
+    _extended = true;
+    _fast = false;
+    pServer->updateConnParams(_peer_bda, 72, 84, 9, 600);  // 90-105 ms, 6 s timeout
+    return;
+  }
   if (_fast) {
     if (quiet_ms <= (unsigned long) _quiet_s * 1000UL) return;
 
