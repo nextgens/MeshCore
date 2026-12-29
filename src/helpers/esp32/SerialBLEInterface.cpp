@@ -346,6 +346,7 @@ bool SerialBLEInterface::isWriteBusy() const {
 }
 
 unsigned long SerialBLEInterface::idleDelayMs(unsigned long limit) const {
+  if (!_isEnabled) return limit;
   if (isReadBusy()) return 0;
 #if COMPANION_EVENT_IDLE_MS
   if (adv_restart_time) {
