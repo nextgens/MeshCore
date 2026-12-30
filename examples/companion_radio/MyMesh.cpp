@@ -2709,7 +2709,7 @@ uint32_t MyMesh::idleDelayMs(uint32_t limit) const {
       _prefs.getRadioPrefs()->isRxPowerSavingCalibrationActive()) return 0;
   // Filtered contacts can advance without producing a BLE write.
   if (!_cli_rescue && _iter_started && !_serial->isWriteBusy()) return 0;
-  if ((_cli_rescue || _iter_started || _prefs.gps_enabled) && limit > 10) limit = 10;
+  if ((_cli_rescue || _iter_started) && limit > 10) limit = 10;
   IdleDeadline idle{millis(), limit};
   // MyMesh constructs its dispatcher with a StaticPoolPacketManager.
   static_cast<const StaticPoolPacketManager*>(_mgr)->includeDeadlines(idle, nextTxTime());
