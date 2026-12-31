@@ -11,6 +11,11 @@
 
 #define ADVERT_RESTART_DELAY  1000   // millis
 
+static uint32_t advertisingRestartTime() {
+  const uint32_t due = millis() + ADVERT_RESTART_DELAY;
+  return due ? due : 1;  // Zero means no restart is pending.
+}
+
 // PowerSaving variant
 // BLE intervals are in 1.25 ms / 0.625 ms units; the CLI works in millis.
 #define BLE_INTERVAL_UNIT_MS    1.25f
@@ -216,7 +221,7 @@ void SerialBLEInterface::onAuthenticationComplete(esp_ble_auth_cmpl_t cmpl) {
 
     //pServer->removePeerDevice(pServer->getConnId(), true);
     pServer->disconnect(pServer->getConnId());
-    adv_restart_time = millis() + ADVERT_RESTART_DELAY;
+    adv_restart_time = advertisingRestartTime();
   }
   CompanionWake::signal();
 }
@@ -242,7 +247,7 @@ void SerialBLEInterface::onDisconnect(BLEServer* pServer) {
   BLE_DEBUG_PRINTLN("onDisconnect()");
   deviceConnected = false;
   if (_isEnabled) {
-    adv_restart_time = millis() + ADVERT_RESTART_DELAY;
+    adv_restart_time = advertisingRestartTime();
   }
   CompanionWake::signal();
 }
@@ -394,7 +399,7 @@ size_t SerialBLEInterface::checkRecvFrame(uint8_t dest[]) {
       //pServer->getAdvertising()->setMinInterval(500);
       //pServer->getAdvertising()->setMaxInterval(1000);
 
-      adv_restart_time = millis() + ADVERT_RESTART_DELAY;
+      adv_restart_time = advertisingRestartTime();
     } else {
       BLE_DEBUG_PRINTLN("SerialBLEInterface -> stopping advertising");
       BLE_DEBUG_PRINTLN("SerialBLEInterface -> connecting...");
