@@ -342,6 +342,13 @@ bool SerialBLEInterface::isWriteBusy() const {
 unsigned long SerialBLEInterface::idleDelayMs(unsigned long limit) const {
   if (!_isEnabled) return limit;
   if (isReadBusy()) return 0;
+  if (isLinkActive()) {
+    // pollConnParams leaves sync on the first millisecond past the quiet time.
+    const unsigned long elapsed = millis() - _last_activity;
+    const unsigned long due = _quiet_s * 1000UL + 1;
+    if (elapsed >= due) return 0;
+    limit = min(limit, due - elapsed);
+  }
   if (adv_restart_time) {
     int32_t left = (int32_t)(adv_restart_time - millis());
     if (left <= 0) return 0;
