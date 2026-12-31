@@ -402,22 +402,18 @@ void loop() {
 #ifdef ENABLE_WIFI_INTERFACE
     poll |= wifi_enabled && wifi_ssid[0];
 #endif
-    uint32_t limit = poll ? 10 : 100;
     if (!poll && gps) {
-      bool acquiring = false;
-      uint32_t seconds = 0;
-      if (gps->getNextTransition(acquiring, seconds) && !acquiring && seconds > 0) {
-        // GPS is powered down between periodic acquisitions. Sleep near its
-        // next deadline; radio, BLE and button events can still wake us early.
-        const uint32_t gps_wait_ms = seconds >= 30 ? 30000UL : seconds * 1000UL;
-        if (gps_wait_ms > limit) limit = gps_wait_ms;
-      }
+      // The provider rounds down to seconds. Poll in the last second before a fix.
+      bool acquiring;
+      uint32_t seconds;
+      poll = gps->getNextTransition(acquiring, seconds) && !acquiring && seconds == 0;
     }
+    uint32_t limit = poll ? 10 : 100;
 #if ESP32_HW_USB_CDC && CONFIG_PM_ENABLE && CONFIG_FREERTOS_USE_TICKLESS_IDLE
     // RXPS runs on the radio. An IRQ, a BLE event or an earlier deadline ends the wait.
     if (!poll && bluetooth_interface.isEnabled() && !bluetooth_interface.isConnected() &&
         radio_driver.getRxPowerSavingStatus().armed) {
-      if (!gps || !gps->isActive()) limit = 250;
+      limit = 250;
     }
 #endif
 #ifdef DISPLAY_CLASS
