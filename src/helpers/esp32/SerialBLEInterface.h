@@ -27,8 +27,13 @@ class SerialBLEInterface : public BaseSerialInterface, BLESecurityCallbacks, BLE
   bool _fast_adv = false;
   void startAdvertising(bool fast);
   int8_t _tx_dbm = 3;        // TX Power. ESP32 default is +3 dBm
+#if CONFIG_IDF_TARGET_ESP32S3
+  uint16_t _conn_ms = 105;  // 105–120 ms. Fewer controller wakes on the S3.
+  uint8_t _conn_latency = 1; // At most 240 ms between idle events.
+#else
   uint16_t _conn_ms = 60;   // Idle connection interval. 0 = leave the interval to the phone
   uint8_t _conn_latency = 4; // Skip up to four idle events (375 ms at 75 ms)
+#endif
   uint16_t _sync_ms = 15;    // Fast interval while the app is talking. 0 = never switch
   uint16_t _quiet_s = 2;     // Seconds of BLE silence before dropping to conn/lat
 
