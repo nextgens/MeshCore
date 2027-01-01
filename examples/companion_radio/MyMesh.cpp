@@ -938,10 +938,11 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   _prefs.rxps.enabled = 1;
   _prefs.rxps.level = 6;
   _prefs.rxps.preamble = 16;
-#if defined(BLE_PIN_CODE) && defined(WRAPPER_CLASS) && defined(USE_SX1262)
-  // Manual periods use P0. Keep P16 to allow a fallback when modulation changes.
+#ifdef WRAPPER_CLASS
+  // Same fixed periods as "set radio.rxps 16000 40000", independent of SF/BW.
   if (std::is_same<WRAPPER_CLASS, CustomSX1262Wrapper>::value) {
     _prefs.rxps.level = 0;
+    _prefs.rxps.preamble = 0;
     _prefs.rxps.rx_us = 16000;
     _prefs.rxps.sleep_us = 40000;
   }

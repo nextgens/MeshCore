@@ -194,13 +194,6 @@ bool normalizeRxPowerSavingConfig(RxPowerSavingConfig* config, uint8_t sf, float
   if (proposed.preamble != 0 && proposed.preamble != 16 && proposed.preamble != 32) {
     proposed.preamble = RX_POWERSAVING_PROFILE_PREAMBLE;
   }
-#ifdef BLE_PIN_CODE
-  // The SX1262 BLE default was measured at SF8/BW62.5 with a 1.6 ms TCXO delay.
-  if (proposed.level == 0 && proposed.preamble == 16 &&
-      (sf != 8 || bw != 62.5f || transition_us != 2600)) {
-    proposed.level = RX_POWERSAVING_BALANCED_LEVEL;
-  }
-#endif
   if (proposed.level == 0) {
     if (!isValidRxPowerSavingPeriod(proposed.rx_us) ||
         !isValidRxPowerSavingPeriod(proposed.sleep_us)) return false;
