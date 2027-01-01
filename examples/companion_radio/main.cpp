@@ -10,7 +10,10 @@
 
 // PowerSaving variant
 #include "helpers/PowerSaving.h"
-#if CONFIG_IDF_TARGET_ESP32S3 && defined(BLE_PIN_CODE) && defined(COMPANION_RTC_RC_FAST_DIV256)
+#ifndef COMPANION_RTC_RC_FAST_DIV256
+#define COMPANION_RTC_RC_FAST_DIV256 1
+#endif
+#if CONFIG_IDF_TARGET_ESP32S3 && defined(BLE_PIN_CODE) && COMPANION_RTC_RC_FAST_DIV256
 #include <helpers/esp32/CompanionClock.h>
 #endif
 
@@ -144,7 +147,7 @@ static void loopDuringDisplayRefresh();
 #endif
 
 void setup() {
-#if CONFIG_IDF_TARGET_ESP32S3 && defined(BLE_PIN_CODE) && defined(COMPANION_RTC_RC_FAST_DIV256)
+#if CONFIG_IDF_TARGET_ESP32S3 && defined(BLE_PIN_CODE) && COMPANION_RTC_RC_FAST_DIV256
   prepareCompanionClock();
 #endif
   Serial.begin(115200);
