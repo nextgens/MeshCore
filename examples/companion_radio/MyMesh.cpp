@@ -931,9 +931,16 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   // PowerSaving defaults
   _prefs.powersaving_enabled = 1;
 
-  // RXPS defaults - Balanced profile
+  // RXPS defaults
   _prefs.rxps.enabled = 1;
+#ifdef GAT562_RXPS_DEFAULT
+  // Level zero with P16 distinguishes the board default from manual periods (P0).
+  _prefs.rxps.level = 0;
+  _prefs.rxps.rx_us = 16000;
+  _prefs.rxps.sleep_us = 40000;
+#else
   _prefs.rxps.level = 6;
+#endif
   _prefs.rxps.preamble = 16;
 
   // FEM RXPS defaults
