@@ -5,6 +5,9 @@
 #include <WiFi.h>
 #endif
 #include <Mesh.h>
+#include <type_traits>
+
+class CustomSX1262Wrapper;
 
 #define CMD_APP_START                 1
 #define CMD_SEND_TXT_MSG              2
@@ -933,15 +936,16 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
 
   // RXPS defaults
   _prefs.rxps.enabled = 1;
-#ifdef GAT562_RXPS_DEFAULT
-  // Level zero with P16 distinguishes the board default from manual periods (P0).
-  _prefs.rxps.level = 0;
-  _prefs.rxps.rx_us = 16000;
-  _prefs.rxps.sleep_us = 40000;
-#else
   _prefs.rxps.level = 6;
-#endif
   _prefs.rxps.preamble = 16;
+#if defined(BLE_PIN_CODE) && defined(WRAPPER_CLASS) && defined(USE_SX1262)
+  // Manual periods use P0. Keep P16 to allow a fallback when modulation changes.
+  if (std::is_same<WRAPPER_CLASS, CustomSX1262Wrapper>::value) {
+    _prefs.rxps.level = 0;
+    _prefs.rxps.rx_us = 16000;
+    _prefs.rxps.sleep_us = 40000;
+  }
+#endif
 
   // FEM RXPS defaults
   // _prefs.radio_fem_rxps = 1; // Coming soon
