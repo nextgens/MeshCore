@@ -163,9 +163,43 @@ void ensureRxPowerSavingDefaults(uint32_t* rx_us, uint32_t* sleep_us) {
   if (!isValidRxPowerSavingPeriod(*sleep_us)) *sleep_us = RX_POWERSAVING_DEFAULT_SLEEP_US;
 }
 
+struct RxWindow {
+  uint8_t sf;
+  uint32_t rx_us, sleep_us;
+};
+
+static const RxWindow* optimizedWindow(uint8_t sf, float bw) {
+  // Measured at 62.5 kHz with both 16- and 32-symbol transmitters.
+  static constexpr RxWindow windows[] = {
+    {5, 2000, 5000},
+    {6, 6000, 8000},
+    {7, 8000, 20000},
+    {8, 16000, 40000},
+  };
+  if (bw == 62.5f) {
+    for (const auto& w : windows) if (w.sf == sf) return &w;
+  }
+  return nullptr;
+}
+
+uint8_t rxPowerSavingDriverLevel(uint8_t level, uint8_t sf, float bw) {
+  if (level != RX_POWERSAVING_OPTIMIZED) return level;
+  // Table entries use manual timer rounding. Preserve balanced rounding elsewhere.
+  return optimizedWindow(sf, bw) ? 0 : RX_POWERSAVING_BALANCED_LEVEL;
+}
+
 bool recalcRxPowerSavingFromLevel(uint8_t level, uint8_t sf, float bw, uint8_t preamble,
                                   uint32_t* rx_us, uint32_t* sleep_us,
                                   float capture_cost_symbols, uint32_t transition_us) {
+  if (level == RX_POWERSAVING_OPTIMIZED) {
+    if (const auto* w = optimizedWindow(sf, bw)) {
+      *rx_us = w->rx_us;
+      *sleep_us = w->sleep_us;
+      return true;
+    }
+    level = RX_POWERSAVING_BALANCED_LEVEL;
+    preamble = RX_POWERSAVING_PROFILE_PREAMBLE;
+  }
   if (level < 1 || level > RX_POWERSAVING_RISKY_WORKING_MAX_LEVEL) return false;
   if (preamble == 0) preamble = rxPowerSavingPreambleForSF(sf);
 
@@ -188,7 +222,7 @@ bool normalizeRxPowerSavingConfig(RxPowerSavingConfig* config, uint8_t sf, float
   if (config == nullptr || sf < 5 || sf > 12 || !isfinite(bw) || bw <= 0) return false;
   RxPowerSavingConfig proposed = *config;
   proposed.enabled = proposed.enabled ? 1 : 0;
-  if (proposed.level > RX_POWERSAVING_RISKY_WORKING_MAX_LEVEL) {
+  if (proposed.level > RX_POWERSAVING_OPTIMIZED) {
     proposed.level = RX_POWERSAVING_BALANCED_LEVEL;
   }
   if (proposed.preamble != 0 && proposed.preamble != 16 && proposed.preamble != 32) {
@@ -212,7 +246,7 @@ bool applyRxPowerSavingConfig(RxPowerSavingConfig* config, uint8_t sf, float bw,
   const bool valid = !config->enabled || normalizeRxPowerSavingConfig(
       config, sf, bw, rxPowerSavingCaptureCost(control), rxPowerSavingTransition(control));
   if (control == nullptr) return !config->enabled;
-  control->setRxPowerSavingLevel(config->level);
+  control->setRxPowerSavingLevel(rxPowerSavingDriverLevel(config->level, sf, bw));
   const bool accepted = control->setRxPowerSaving(
       config->enabled && valid, config->rx_us, config->sleep_us);
   control->setRxPowerSavingConfigError(!valid);
