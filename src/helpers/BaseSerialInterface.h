@@ -6,7 +6,11 @@
 
 #ifndef BLE_EXTENDED_IDLE_SECONDS
 // Longer intervals can delay the first frame from the phone.
+#if CONFIG_IDF_TARGET_ESP32S3 && defined(BLE_PIN_CODE)
+#define BLE_EXTENDED_IDLE_SECONDS 5
+#else
 #define BLE_EXTENDED_IDLE_SECONDS 0
+#endif
 #endif
 static_assert(BLE_EXTENDED_IDLE_SECONDS == 0 ||
               (BLE_EXTENDED_IDLE_SECONDS >= 4 && BLE_EXTENDED_IDLE_SECONDS <= 86400),
