@@ -321,7 +321,7 @@ struct __attribute__((packed)) ContactRecord {
 };
 static_assert(sizeof(ContactRecord) == 152, "contacts3 record size");
 
-void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
+bool DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
   auto* fs = _getContactsChannelsFS();
   ContactInfo c;
   // Compare before writing so batches and removals can still use a sequential save.
@@ -329,7 +329,7 @@ void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactIn
   File current = fs->open("/contacts3", FILE_O_WRITE);  // read/write, initially at EOF
   if (current && !current.seek(0)) {
     current.close();
-    return;
+    return false;
   }
 #else
   File current = fs->open("/contacts3", "r+");
@@ -345,7 +345,7 @@ void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactIn
       if (pos < size && current.read(previous, sizeof(previous)) != sizeof(previous)) {
         current.close();
         MESH_DEBUG_PRINTLN("Error reading contacts3");
-        return;
+        return false;
       }
       if (pos >= size || memcmp(previous, &record, sizeof(record)) != 0) {
 #if !defined(ESP32)
@@ -361,20 +361,36 @@ void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactIn
     if (pos >= size && changes <= 1) {
       if (changes && (!current.seek(offset) || current.write(changed, sizeof(changed)) != sizeof(changed))) {
         MESH_DEBUG_PRINTLN("Error updating contacts3");
+        current.close();
+        return false;
       }
       current.close();
-      return;
+      return true;
     }
   }
   current.close();
   File file = openWrite(fs, "/contacts3");
-  if (!file) return;
+  if (!file) return false;
   for (uint32_t i = 0; host->getContactForSave(i, c); i++) {
     if (filter && !filter(c)) continue;
     ContactRecord record(c);
-    if (file.write((uint8_t*)&record, sizeof(record)) != sizeof(record)) break;
+    if (file.write((uint8_t*)&record, sizeof(record)) != sizeof(record)) {
+      file.close();
+      return false;
+    }
   }
+#if defined(ESP32)
   file.close();
+  return true;
+#else
+  uint32_t written = file.position();
+  file.close();
+  File check = openRead(fs, "/contacts3");
+  if (!check) return false;
+  bool ok = check.size() == written;
+  check.close();
+  return ok;
+#endif
 }
 
 void DataStore::loadChannels(DataStoreHost* host) {
