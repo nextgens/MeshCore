@@ -1405,6 +1405,7 @@ Repeater, Room Server, Sensor and Companion. SX1262 and LR1110 receive in a duty
 
 - `get radio.rxps`: `desired` (saved on/off), `effective` (`armed` or `continuous`), `supported`, `err` (last error), `fail` (arm failures), `level`, `catch` (preamble symbols still caught), `preamble`, `rx`/`sleep` (µs). `erx`/`eslp` appear when the driver changed the periods: LR1110 extends `rx` to meet its timer, and SX1262 adjusts `rx` for its measured post-preamble timer, so they are usually present there.
 - `set radio.rxps off|on|conservative|balanced|max|overdrive|riskyWorkingMax`: `on` = `conservative` = level 3; `balanced` = level 6; `max` = level 8; `overdrive` (9) and `riskyWorkingMax` (10) run outside the datasheet timing rule.
+- `set radio.rxps optimized` selects experimental receive/sleep windows at 62.5 kHz. SF5 uses 2/5 ms, SF6 6/8 ms, SF7 8/20 ms and SF8 16/40 ms. Other settings use balanced timing with a 16-symbol preamble. The profile follows SF and bandwidth changes. Tested on a GAT562-30S with an SX1262. Check local packet delivery before relying on it. Use `set radio.rxps balanced` to return to level 6.
 - `set radio.rxps level <1-10> [preamble <16|32>]`, `set radio.rxps max|overdrive|riskyWorkingMax preamble <16|32>`
 - `set radio.rxps <rx_us> <sleep_us>`: manual periods, 1000–30000000 µs, kept across SF/BW changes.
 

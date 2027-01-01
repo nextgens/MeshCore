@@ -89,6 +89,9 @@ static constexpr float RX_POWERSAVING_MARGIN_PAD_SYMBOLS = 0.2f;
 // working edge and drops ~2% of packets by design.
 static constexpr uint8_t RX_POWERSAVING_OVERDRIVE_LEVEL = 9;
 static constexpr uint8_t RX_POWERSAVING_RISKY_WORKING_MAX_LEVEL = 10;
+// Stored profile identifier, outside the numeric level scale.
+static constexpr uint8_t RX_POWERSAVING_OPTIMIZED = 11;
+uint8_t rxPowerSavingDriverLevel(uint8_t level, uint8_t sf, float bw);
 static constexpr float RX_POWERSAVING_RISKY_WORKING_MAX_VIRTUAL_P32 = 11.0f;
 static constexpr float RX_POWERSAVING_RISKY_WORKING_MAX_VIRTUAL_P16 = 10.25f;
 
