@@ -178,7 +178,7 @@ static bool optimizedWindow(uint8_t sf, float bw, float capture, uint32_t transi
   // margin at other modulation settings and for slower oscillators.
   if (sf == 8 && bw == 62.5f && transition_us <= 2600) {
     *rx_us = 15000;
-    *sleep_us = 36000;
+    *sleep_us = 34000;
     return true;
   }
   const double listen = sf <= 6 ? 6.0 : 4.0;
