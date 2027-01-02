@@ -174,6 +174,13 @@ static bool optimizedWindow(uint8_t sf, float bw, float capture, uint32_t transi
   const double symbol_ticks = 64.0 * (1UL << sf) / bw;
   // Bound the symbol duration by SF8/BW500 and the tested SF5/BW7.8 or SF12/BW500 limit.
   if (symbol_ticks < 0.512 * 64.0 || symbol_ticks > (sf <= 8 ? 4.103 : 8.192) * 64.0) return false;
+  // Mixed P16/P32 trials at SF8/BW62.5. Keep the extra detection
+  // margin at other modulation settings and for slower oscillators.
+  if (sf == 8 && bw == 62.5f && transition_us <= 2600) {
+    *rx_us = 15000;
+    *sleep_us = 36000;
+    return true;
+  }
   const double listen = sf <= 6 ? 6.0 : 4.0;
   // Reserve two extra symbols for arrivals just before sleep and 0.2 symbol of timing margin.
   const double gap = 16.0 - capture - 2.0 - 0.2;
