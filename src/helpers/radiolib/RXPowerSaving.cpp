@@ -168,12 +168,12 @@ void ensureRxPowerSavingDefaults(uint32_t* rx_us, uint32_t* sleep_us) {
 // extends reception through the header of a long (P32) packet.
 static bool optimizedWindow(uint8_t sf, float bw, float capture, uint32_t transition_us,
                             uint32_t* rx_us, uint32_t* sleep_us) {
-  if (sf < 5 || sf > 8 || !isfinite(bw) || bw < 7.8f || bw > 500.0f ||
+  if (sf < 5 || sf > 12 || !isfinite(bw) || bw < 7.8f || bw > 500.0f ||
       capture != RX_POWERSAVING_CAPTURE_COST_SYMBOLS) return false;
 
   const double symbol_ticks = 64.0 * (1UL << sf) / bw;
-  // Bound by the symbol durations at SF8/BW500 and SF5/BW7.8.
-  if (symbol_ticks < 0.512 * 64.0 || symbol_ticks > 4.103 * 64.0) return false;
+  // Bound the symbol duration by SF8/BW500 and the tested SF5/BW7.8 or SF12/BW500 limit.
+  if (symbol_ticks < 0.512 * 64.0 || symbol_ticks > (sf <= 8 ? 4.103 : 8.192) * 64.0) return false;
   const double listen = sf <= 6 ? 6.0 : 4.0;
   // Reserve two extra symbols for arrivals just before sleep and 0.2 symbol of timing margin.
   const double gap = 16.0 - capture - 2.0 - 0.2;
