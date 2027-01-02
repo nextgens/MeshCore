@@ -204,7 +204,7 @@ bool RXPowerSavingCLI::set(const char* value, uint8_t sf, float bw,
     proposed.level = 0;
     proposed.preamble = 0;
   }
-  if (control) control->setRxPowerSavingLevel(rxPowerSavingDriverLevel(proposed.level, sf, bw));
+  if (control) control->setRxPowerSavingLevel(rxPowerSavingDriverLevel(proposed.level, sf, bw, control));
 
   bool applied = control != nullptr
       ? control->setRxPowerSaving(proposed.enabled != 0, proposed.rx_us, proposed.sleep_us)
