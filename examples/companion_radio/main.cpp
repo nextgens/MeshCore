@@ -441,8 +441,10 @@ void loop() {
     if (gate) board.onAfterLightSleep(true);
 #endif
 #elif defined(NRF52_PLATFORM) && defined(BLE_PIN_CODE)
-    // Keep button and sensor polling bounded even with no radio activity.
-    uint32_t limit = the_mesh.idleDelayMs(12);
+    // Radio IRQs and BLE writes wake the loop. Bound polling for buttons and sensors.
+    const bool optimized = the_mesh.getNodePrefs()->rxps.level == RX_POWERSAVING_OPTIMIZED &&
+                           radio_driver.getRxPowerSavingStatus().armed;
+    uint32_t limit = the_mesh.idleDelayMs(optimized ? 50 : 12);
     if (limit) {
       auto gps = sensors.getLocationProvider();
       bool poll = radio_driver.needsFrequentPolling() || board.isExternalPowered() ||
